@@ -76,7 +76,7 @@ svg.ic{display:inline-block;vertical-align:-.18em;flex:none}
 @media(min-width:960px){.watch{grid-template-columns:1fr 320px}}
 .stage{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:16/9}
 .stage video,.stage iframe{width:100%;height:100%;border:0;display:block}
-.tapx{position:absolute;inset:0;z-index:2;touch-action:manipulation;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tapx{position:absolute;inset:0;z-index:2;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tapx[hidden]{display:none}
 .spd{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:7;padding:6px 14px;border-radius:999px;background:#000a;color:#fff;font:600 13px var(--font);pointer-events:none;backdrop-filter:blur(4px)}
 .spd[hidden]{display:none}
@@ -112,6 +112,16 @@ svg.ic{display:inline-block;vertical-align:-.18em;flex:none}
 .p2x{position:absolute;right:14px;top:14px;z-index:8;padding:6px 12px;border-radius:999px;border:1px solid #ffffff40;background:#0009;color:#fff;font:600 12px var(--font);cursor:pointer;backdrop-filter:blur(4px)}
 .p2x[hidden]{display:none}
 .p2x.on{background:var(--acc);border-color:transparent}
+/* индикатор жестов (громкость справа / яркость слева) */
+.psw{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;background:#000c;color:#fff;font:600 15px var(--font);pointer-events:none;backdrop-filter:blur(6px)}
+.psw[hidden]{display:none}
+/* кнопка «следующая серия» поверх видео — появляется за 20 c до конца */
+.nextpeek{position:absolute;right:14px;bottom:64px;z-index:8;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:0;background:var(--acc);color:#fff;font:600 13px var(--font);cursor:pointer;box-shadow:0 6px 20px #0006;transition:filter .15s}
+.nextpeek[hidden]{display:none}
+.nextpeek:hover{filter:brightness(1.08)}
+/* ошибка потока: сообщение и кнопка повтора вместо чёрного экрана */
+.perr{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;color:#e8e8ff;font-size:14px;background:#05060c}
+.perr[hidden]{display:none}
 @media(max-width:640px){.pctl{gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}.pctl input[type=range]{display:none}.pctl button{min-width:30px}}
 .stage:fullscreen,.stage:-webkit-full-screen{aspect-ratio:auto;border-radius:0}
 .bar{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}

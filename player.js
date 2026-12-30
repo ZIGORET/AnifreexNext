@@ -88,8 +88,8 @@ async function release(key){
     <div class="info">${posterImg(v.posterUrl, "info-pi")}<div><h1>${esc(v.title)}</h1>
       <div class="dim">${esc(v.titleOrig)}</div>
       <div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join("")}</div>
-      <p>${esc(v.desc)}</p>
       <p class="dim">Озвучек: ${trs.length}${v.studio ? " · Студия: " + esc(v.studio) : ""}${v.country ? " · " + esc(v.country) : ""}</p></div></div>
+    ${v.desc ? `<div class="descr" id="descr"><p id="descrTxt">${esc(v.desc)}</p><button class="btn" id="dmore" hidden>Ещё</button></div>` : ""}
     <div id="rel"></div></div>`;
 
   const fr = $("#fr"), pmsg = $("#pmsg"), ts = $("#ts"), ss = $("#ss"), qs = $("#qs"), skip = $("#skip");
@@ -848,6 +848,12 @@ async function release(key){
   $("#myr").value = (db[v.key] || {}).rating || ""; $("#mynote").value = (db[v.key] || {}).note || "";
   $("#myr").onchange = e => { saveItem(v, {rating: +e.target.value || null, ratedAt: Date.now()}); toast("Оценка сохранена"); };
   $("#mynote").onchange = e => { saveItem(v, {note: e.target.value.trim()}); toast("Заметка сохранена"); };
+  // Описание: показываем первые 4 строки; кнопку «Ещё» — только если текст не поместился целиком
+  const dmore = $("#dmore"), descr = $("#descr"), dtx = $("#descrTxt");
+  if (dmore && dtx){
+    requestAnimationFrame(() => { if (dtx.scrollHeight > dtx.clientHeight + 2) dmore.hidden = false; });
+    dmore.onclick = () => { const open = descr.classList.toggle("open"); dmore.textContent = open ? "Свернуть" : "Ещё"; };
+  }
   await loadSources(); await loadEps();
   if (location.hash !== here) return;
   idx = Math.min(rec.ep || 0, Math.max(eps.length - 1, 0));
@@ -864,6 +870,10 @@ const baseTitle = t => String(t || "")
 const clean = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
 const sameFran = (base, title) => { const b = clean(base), t = clean(title); return !!b && (t.startsWith(b) || b.startsWith(t)); };
 
+// Маленькая карточка для лент «Другие части» и «Похожее»: обложка, название в две
+// строки с обрезкой, под ним год и тип. Клик ведёт на страницу тайтла, как раньше.
+const relCard = o => `<a class="rcard" href="#/release/${esc(o.key)}"><div class="rp">${posterImg(o.posterUrl)}</div><div class="rt">${esc(o.title)}</div><div class="rs">${[o.year, o.kind].filter(Boolean).map(x => esc(String(x))).join(" · ")}</div></a>`;
+
 async function loadRelated(rel){
   const host = $("#rel"); if (!host) return;
   const here = location.hash;
@@ -873,6 +883,6 @@ async function loadRelated(rel){
   const parts = all.filter(x => sameFran(base, x.title)).sort((a, b) => (+a.year || 0) - (+b.year || 0));
   const sim = all.filter(x => !parts.includes(x));
   if (location.hash !== here) return;
-  host.innerHTML = (parts.length ? `<h2>Другие части</h2><div class="hs">${parts.map(cardEl).join("")}</div>` : "")
-    + (sim.length ? `<h2>Похожее</h2>${grid(sim)}` : "");
+  host.innerHTML = (parts.length ? `<h2>Другие части</h2><div class="rrow">${parts.map(relCard).join("")}</div>` : "")
+    + (sim.length ? `<h2>Похожее</h2><div class="rrow">${sim.map(relCard).join("")}</div>` : "");
 }

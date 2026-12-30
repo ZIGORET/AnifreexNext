@@ -37,6 +37,7 @@ async function release(key){
   const tags = [v.year, v.statusName, v.kind, v.eps ? v.eps + " эп." : "", v.studio, ...v.genres.slice(0, 8)].filter(Boolean);
 
   app.innerHTML = `<div class="watch"><div>
+    <div class="wtitle" title="${esc(v.title)}">${esc(v.title)}</div>
     <div class="stage">
       <video id="vd" playsinline webkit-playsinline crossorigin="anonymous" hidden></video>
       <iframe id="fr" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" src="about:blank"></iframe>
@@ -77,19 +78,20 @@ async function release(key){
     <div class="prog" id="prog" hidden><span id="ptime">0:00</span><div class="track"><i id="pfill" style="width:0%"></i></div><b id="pdur">—</b></div>
     <div class="epanel glass" id="epanel" hidden></div>
     <button class="nextcard glass" id="nextcard" hidden><span class="ico">${svg("play-fill", 18)}</span><div><small>Следующая серия</small><b id="nextlab"></b></div></button>
-    <div class="statbar">
+    <div class="actbar glass" id="actbar">
       <button class="chip glass" id="stbtn">+ В список</button>
       <button class="chip glass" id="favbtn" style="--c:#e5484d">${svg("heart", 16)}<span id="fbtxt">В избранное</span></button>
       <button class="chip glass" id="sharebtn">${svg("share", 16)}<span>Поделиться</span></button>
+      <select id="myr" class="chip selchip" aria-label="Моя оценка"><option value="">Моя оценка</option>${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}">${n} из 10</option>`).join("")}</select>
     </div>
     <div class="stmenu" id="stmenu" hidden></div>
-    <div class="mine"><select id="myr" class="inp" aria-label="Моя оценка"><option value="">Моя оценка</option>${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}">${n} из 10</option>`).join("")}</select><input id="mynote" class="inp" maxlength="200" placeholder="Заметка для себя" aria-label="Заметка"></div>
+    <div class="mine"><button class="chip glass" id="notebtn">${svg("edit", 16)} Заметка</button><input id="mynote" class="inp" maxlength="200" placeholder="Заметка для себя" aria-label="Заметка" hidden></div>
     </div>
     <div class="info">${posterImg(v.posterUrl, "info-pi")}<div><h1>${esc(v.title)}</h1>
       <div class="dim">${esc(v.titleOrig)}</div>
       <div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join("")}</div>
-      <p>${esc(v.desc)}</p>
       <p class="dim">Озвучек: ${trs.length}${v.studio ? " · Студия: " + esc(v.studio) : ""}${v.country ? " · " + esc(v.country) : ""}</p></div></div>
+    <div class="descr" id="descr"><p id="descrTxt">${esc(v.desc)}</p><button class="btn dmore" id="dmore" hidden>Ещё</button></div>
     <div id="rel"></div></div>`;
 
   const fr = $("#fr"), pmsg = $("#pmsg"), ts = $("#ts"), ss = $("#ss"), qs = $("#qs"), skip = $("#skip");
@@ -848,6 +850,17 @@ async function release(key){
   $("#myr").value = (db[v.key] || {}).rating || ""; $("#mynote").value = (db[v.key] || {}).note || "";
   $("#myr").onchange = e => { saveItem(v, {rating: +e.target.value || null, ratedAt: Date.now()}); toast("Оценка сохранена"); };
   $("#mynote").onchange = e => { saveItem(v, {note: e.target.value.trim()}); toast("Заметка сохранена"); };
+  // Заметка спрятана за кнопкой «Заметка» — раскрываем по нажатию, если есть сохранённый текст
+  const notebtn = $("#notebtn"), mynote = $("#mynote");
+  if (mynote.value.trim()){ mynote.hidden = false; notebtn.hidden = true; }
+  notebtn.onclick = () => { mynote.hidden = false; notebtn.hidden = true; try { mynote.focus(); } catch(e){} };
+  // Описание: по умолчанию 4 строки; кнопку «Ещё» показываем, только если текст не влез
+  const dmore = $("#dmore"), dtx = $("#descrTxt");
+  requestAnimationFrame(() => { if (dtx.scrollHeight > dtx.clientHeight + 2) dmore.hidden = false; });
+  dmore.onclick = () => {
+    const open = $("#descr").classList.toggle("open");
+    dmore.textContent = open ? "Свернуть" : "Ещё";
+  };
   await loadSources(); await loadEps();
   if (location.hash !== here) return;
   idx = Math.min(rec.ep || 0, Math.max(eps.length - 1, 0));
@@ -873,6 +886,10 @@ async function loadRelated(rel){
   const parts = all.filter(x => sameFran(base, x.title)).sort((a, b) => (+a.year || 0) - (+b.year || 0));
   const sim = all.filter(x => !parts.includes(x));
   if (location.hash !== here) return;
-  host.innerHTML = (parts.length ? `<h2>Другие части</h2><div class="hs">${parts.map(cardEl).join("")}</div>` : "")
-    + (sim.length ? `<h2>Похожее</h2>${grid(sim)}` : "");
+  host.innerHTML = (parts.length ? `<h2>Другие части</h2><div class="rrow">${parts.map(relCard).join("")}</div>` : "")
+    + (sim.length ? `<h2>Похожее</h2><div class="rrow">${sim.map(relCard).join("")}</div>` : "");
 }
+
+// Компактная карточка для лент «Другие части» и «Похожее»: обложка, название в
+// две строки, год и тип. Без описания; клик ведёт на страницу тайтла, как раньше.
+const relCard = o => `<a class="rcard" href="#/release/${esc(o.key)}"><div class="rp">${posterImg(o.posterUrl)}</div><div class="rt">${esc(o.title)}</div><div class="rs">${[o.year, o.kind].filter(Boolean).map(x => esc(String(x))).join(" · ")}</div></a>`;

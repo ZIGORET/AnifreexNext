@@ -463,15 +463,24 @@ async function release(key){
   }
   // Пропуск опенинга кнопкой (автоскипа больше нет — плеер сам ничего не
   // перематывает). Отрезок опенинга отдаёт сам Anixart для каждой серии:
-  // segments.opening = {start, end, title, is_skippable}. Кнопка «Пропустить
-  // опенинг» показывается, пока время внутри отрезка; если отрезок неизвестен
-  // (или не отмечается как пропускаемый) — кнопку не показываем вообще.
-  // Работает и в своём плеере, и в резервном (seekTo умеет оба).
+  // обычно segments.opening = {start, end, title, is_skippable}, но для части
+  // источников (Kodik) он приходит как segments.skip = {start, end, ...}.
+  // Берём тот, что есть. Кнопка «Пропустить опенинг» показывается, пока время
+  // внутри отрезка; если отрезок неизвестен (или не отмечается как пропускаемый)
+  // — кнопку не показываем вообще. Работает и в своём плеере, и в резервном
+  // (seekTo умеет оба).
+  let autoSkipAt = 0;
   function updateSkip(){
-    const op = segments && segments.opening;
-    const hit = op && op.is_skippable !== false && curTime >= op.start && curTime < op.end;
-    if (hit){ skip.textContent = op.title || "Пропустить опенинг"; skip.dataset.seek = op.end; skip.hidden = false; }
-    else { skip.hidden = true; skip.dataset.seek = ""; }
+    const op = segments && (segments.opening || segments.skip);
+    const mode = S.skip || "btn";
+    const inside = op && op.is_skippable !== false && curTime >= op.start && curTime < op.end;
+    if (inside && mode === "auto" && autoSkipAt !== op.end){
+      autoSkipAt = op.end; skip.hidden = true; skip.dataset.seek = ""; seekTo(op.end); return;
+    }
+    if (inside && mode === "btn"){
+      skip.textContent = "Пропустить опенинг"; skip.dataset.seek = op.end; skip.hidden = false; return;
+    }
+    skip.hidden = true; skip.dataset.seek = "";
   }
   skip.onclick = () => { const t = +skip.dataset.seek || 0; skip.hidden = true; if (t > 0) seekTo(t); };
 
@@ -737,7 +746,7 @@ async function release(key){
       pmsg.textContent = "Видео недоступно для этой озвучки. Выберите другую озвучку или источник.";
       pmsg.style.display = "grid"; return;
     }
-    segments = ep.segments || null;
+    segments = ep.segments || null; autoSkipAt = 0;
     curUrl = cleanPlayerUrl(ep.url); curTime = 0; dur = 0; paintProg();
     updOpen();
     // если ссылка этой серии уже предзагружена — стартуем сразу по кэшу

@@ -72,7 +72,7 @@ svg.ic{display:inline-block;vertical-align:-.18em;flex:none}
 .sk{aspect-ratio:2/3;border-radius:14px;background:linear-gradient(100deg,var(--card) 30%,var(--line) 50%,var(--card) 70%) 0 0/200% 100%;animation:sh 1.2s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}.card .p{transition:none}}
-.watch{display:grid;gap:18px;grid-template-columns:1fr}
+.watch{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:960px){.watch{grid-template-columns:1fr 320px}}
 .stage{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:16/9}
 .stage video,.stage iframe{width:100%;height:100%;border:0;display:block}
@@ -80,7 +80,8 @@ svg.ic{display:inline-block;vertical-align:-.18em;flex:none}
 .tapx[hidden]{display:none}
 .spd{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:7;padding:6px 14px;border-radius:999px;background:#000a;color:#fff;font:600 13px var(--font);pointer-events:none;backdrop-filter:blur(4px)}
 .spd[hidden]{display:none}
-#skip{position:absolute;right:14px;bottom:64px;display:none;z-index:6}
+#skip{position:absolute;right:14px;bottom:64px;z-index:8;min-height:44px}
+#skip[hidden]{display:none}
 /* --- свой плеер: видео и контролы --- */
 .stage[data-mode=own]{cursor:default}
 .stage video[hidden],.stage iframe[hidden]{display:none}
@@ -178,9 +179,22 @@ main{padding-bottom:190px}
 #cont a{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff}#cont button{border:0;background:none;cursor:pointer}
 /* --- liquid glass --- */
 .glass{background:color-mix(in srgb,var(--card) 60%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid color-mix(in srgb,var(--text) 13%,transparent);box-shadow:0 10px 32px #0003,inset 0 1px 0 color-mix(in srgb,#fff 20%,transparent)}
-/* --- новый плеер / навигация серий --- */
-.pbar{display:flex;gap:8px;align-items:center;margin-top:12px;padding:8px;border-radius:20px;flex-wrap:wrap}
-.pbar select{border:0;background:color-mix(in srgb,var(--text) 8%,transparent);border-radius:12px;padding:11px 10px}
+/* --- новый плеер / навигация серий: два ряда --- */
+.pbar{position:relative;display:flex;flex-direction:column;gap:8px;align-items:stretch;margin-top:12px;padding:8px;border-radius:20px}
+.pbar .prow{display:flex;gap:8px;align-items:center;overflow:visible}
+.pbar .prow .nb{flex:0 0 auto}
+.pbar select{border:0;background:color-mix(in srgb,var(--text) 8%,transparent);border-radius:12px;padding:11px 10px;min-height:44px}
+#ts{flex:2 1 0;min-width:0}
+#ss{flex:1 1 0;min-width:0}
+#qs{flex:.8 1 0;min-width:0}
+/* выпадающее меню «⋯»: те же кнопки-иконки, но строкой с подписью */
+.pmenu{position:absolute;right:8px;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:2px;min-width:200px;padding:6px;border-radius:16px;border:1px solid color-mix(in srgb,var(--text) 13%,transparent);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 32px #0003,inset 0 1px 0 color-mix(in srgb,#fff 20%,transparent)}
+.pmenu[hidden]{display:none}
+.pmenu .nb{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-width:0;min-height:44px;height:auto;padding:0 12px;font-size:14px;font-weight:600;border:0;border-radius:12px;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-align:left}
+.pmenu .nb:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 24%,transparent)}
+.pmenu .nb[hidden]{display:none}
+.pmenu .nb span{white-space:nowrap}
+.pmenu .nb svg{flex:0 0 auto}
 .nb{min-width:46px;height:46px;border-radius:14px;border:0;background:color-mix(in srgb,var(--text) 8%,transparent);cursor:pointer;font-size:19px;display:grid;place-items:center;color:inherit}
 .nb:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 32%,transparent)}
 .nb:disabled{opacity:.3;cursor:default}

@@ -64,19 +64,25 @@ async function release(key){
       <button class="p2x" id="p2x" hidden aria-label="Ускорение ×2">×2</button>
     </div>
     <div class="pbar glass">
-      <button class="nb" id="prev" aria-label="Предыдущая серия" title="Предыдущая серия">${svg("chevron-left", 24)}</button>
-      <button class="epick" id="epick" aria-label="Выбрать серию"><span id="eplab">…</span><i>${svg("chevron-down", 18)}</i></button>
-      <button class="nb" id="next" aria-label="Следующая серия" title="Следующая серия">${svg("chevron-right", 24)}</button>
-      <select id="ts" aria-label="Озвучка"></select>
-      <select id="ss" aria-label="Плеер"></select>
-      <select id="qs" aria-label="Качество"></select>
-      <button class="nb" id="fsBtn" aria-label="Полный экран" title="Полный экран">${svg("expand", 22)}</button>
-      <button class="nb" id="openlink" aria-label="Открыть в новой вкладке" title="Открыть источник в новой вкладке">${svg("external", 22)}</button>
-      <button class="nb" id="retryBtn" aria-label="Повторить" title="Повторить">${svg("refresh", 22)}</button>
+      <div class="prow">
+        <button class="nb" id="prev" aria-label="Предыдущая серия" title="Предыдущая серия">${svg("chevron-left", 24)}</button>
+        <button class="epick" id="epick" aria-label="Выбрать серию"><span id="eplab">…</span><i>${svg("chevron-down", 18)}</i></button>
+        <button class="nb" id="next" aria-label="Следующая серия" title="Следующая серия">${svg("chevron-right", 24)}</button>
+      </div>
+      <div class="prow">
+        <select id="ts" aria-label="Озвучка"></select>
+        <select id="ss" aria-label="Плеер"></select>
+        <select id="qs" aria-label="Качество"></select>
+        <button class="nb" id="pmore" aria-label="Ещё" title="Ещё">⋯</button>
+      </div>
+      <div class="pmenu" id="pmenu" hidden>
+        <button class="nb" id="fsBtn">${svg("expand", 20)}<span>Во весь экран</span></button>
+        <button class="nb" id="openlink">${svg("external", 20)}<span>Открыть снаружи</span></button>
+        <button class="nb" id="retryBtn">${svg("refresh", 20)}<span>Перезагрузить плеер</span></button>
+      </div>
     </div>
     <div class="prog" id="prog" hidden><span id="ptime">0:00</span><div class="track"><i id="pfill" style="width:0%"></i></div><b id="pdur">—</b></div>
     <div class="epanel glass" id="epanel" hidden></div>
-    <button class="nextcard glass" id="nextcard" hidden><span class="ico">${svg("play-fill", 18)}</span><div><small>Следующая серия</small><b id="nextlab"></b></div></button>
     <div class="statbar">
       <button class="chip glass" id="stbtn">+ В список</button>
       <button class="chip glass" id="favbtn" style="--c:#e5484d">${svg("heart", 16)}<span id="fbtxt">В избранное</span></button>
@@ -93,7 +99,7 @@ async function release(key){
     <div id="rel"></div></div>`;
 
   const fr = $("#fr"), pmsg = $("#pmsg"), ts = $("#ts"), ss = $("#ss"), qs = $("#qs"), skip = $("#skip");
-  const epanel = $("#epanel"), epick = $("#epick"), eplab = $("#eplab"), nextcard = $("#nextcard"), nextlab = $("#nextlab");
+  const epanel = $("#epanel"), epick = $("#epick"), eplab = $("#eplab");
   const sb = $("#stbtn"), fb = $("#favbtn"), sm = $("#stmenu");
   const tapx = $("#tapx"), spd = $("#spd"), fsb = $("#fsBtn");
   const vd = $("#vd"), pctl = $("#pctl"), pdblEl = $("#pdbl"), pbig = $("#pbig"), stageEl = $(".stage"), p2x = $("#p2x");
@@ -455,29 +461,19 @@ async function release(key){
     clearTimeout(seekResume);
     if (was) seekResume = setTimeout(() => sendApi("play"), 450);
   }
-  // Пропуск опенинга/эндинга. Метки отдаёт сам Anixart для каждой серии:
-  // segments.opening / segments.ending = {start, end, title, is_skippable}.
-  // Режимы (S.skip): «auto» — перематываем сами, «btn» — показываем кнопку,
-  // «off» — выключено. Работает и в своём плеере, и в резервном (seekTo умеет оба).
-  let skipDone = "";   // какой сегмент уже пропущен — чтобы не перематывать повторно
+  // Пропуск опенинга кнопкой (автоскипа больше нет — плеер сам ничего не
+  // перематывает). Отрезок опенинга отдаёт сам Anixart для каждой серии:
+  // segments.opening = {start, end, title, is_skippable}. Кнопка «Пропустить
+  // опенинг» показывается, пока время внутри отрезка; если отрезок неизвестен
+  // (или не отмечается как пропускаемый) — кнопку не показываем вообще.
+  // Работает и в своём плеере, и в резервном (seekTo умеет оба).
   function updateSkip(){
-    const mode = S.skip || "auto";
-    const op = segments && segments.opening, en = segments && segments.ending;
-    const opOn = op && op.is_skippable !== false, enOn = en && en.is_skippable !== false;
-    let hit = null;
-    if (opOn && curTime >= op.start && curTime < op.end) hit = { kind: "op", seg: op };
-    else if (enOn && curTime >= en.start && curTime < en.end) hit = { kind: "en", seg: en };
-
-    if (hit){
-      if (mode === "auto" && skipDone !== hit.kind){ skipDone = hit.kind; seekTo(hit.seg.end); return; }
-    } else skipDone = "";
-
-    if (mode === "btn" && hit){
-      skip.textContent = hit.seg.title || (hit.kind === "op" ? "Пропустить опенинг" : "Пропустить эндинг");
-      skip.dataset.seek = hit.seg.end; skip.dataset.kind = hit.kind; skip.hidden = false;
-    } else { skip.hidden = true; skip.dataset.seek = ""; skip.dataset.kind = ""; }
+    const op = segments && segments.opening;
+    const hit = op && op.is_skippable !== false && curTime >= op.start && curTime < op.end;
+    if (hit){ skip.textContent = op.title || "Пропустить опенинг"; skip.dataset.seek = op.end; skip.hidden = false; }
+    else { skip.hidden = true; skip.dataset.seek = ""; }
   }
-  skip.onclick = () => { const t = +skip.dataset.seek || 0; if (t > 0) seekTo(t); skip.hidden = true; };
+  skip.onclick = () => { const t = +skip.dataset.seek || 0; skip.hidden = true; if (t > 0) seekTo(t); };
 
   // перемотка по полосе прогресса: клик и перетаскивание
   const track = $("#prog .track");
@@ -600,6 +596,18 @@ async function release(key){
   nextpeek.onclick = () => play(idx + 1);
   perrbtn.onclick = retryStream;
 
+  // Меню «⋯»: внутри лежат те же кнопки-иконки (полный экран, открыть снаружи,
+  // перезагрузить плеер) — id и обработчики у них не менялись. Меню закрывается
+  // после выбора пункта и по нажатию вне его.
+  const pmore = $("#pmore"), pmenu = $("#pmenu");
+  const closeMenu = () => { if (pmenu) pmenu.hidden = true; };
+  const onDocDown = e => { if (pmenu && !pmenu.hidden && !pmenu.contains(e.target) && !pmore.contains(e.target)) closeMenu(); };
+  if (pmore && pmenu){
+    pmore.onclick = e => { e.stopPropagation(); pmenu.hidden = !pmenu.hidden; };
+    pmenu.onclick = e => { if (e.target.closest("button")) closeMenu(); };
+    document.addEventListener("pointerdown", onDocDown);
+  }
+
   // шкала прогресса в панели (перемотка кликом и перетаскиванием)
   const pSeek = $("#pSeek");
   {
@@ -703,7 +711,6 @@ async function release(key){
     eplab.textContent = eps.length ? epName(idx) : "Нет серий";
     $("#prev").disabled = idx <= 0;
     $("#next").disabled = idx >= eps.length - 1;
-    if (eps[idx + 1]){ nextlab.textContent = epName(idx + 1); nextcard.hidden = false; } else nextcard.hidden = true;
     if (!epanel.hidden) renderPanel();
   }
 
@@ -742,7 +749,7 @@ async function release(key){
     // (см. markSeen). Здесь лишь фиксируем, что это текущая серия и её качество.
     saveItem(v, {ep: i, pos: eps[i].position, q: quality});
     logView(v.key, v.title, epName(i));
-    sync(); skipDone = ""; skip.hidden = true;   // метки применит updateSkip по ходу времени
+    sync(); skip.hidden = true;   // метки применит updateSkip по ходу времени
   }
 
   async function loadSources(){
@@ -758,7 +765,6 @@ async function release(key){
     if (location.hash !== here) return;
   }
 
-  nextcard.onclick = () => play(idx + 1);
   $("#prev").onclick = () => play(idx - 1);
   $("#next").onclick = () => play(idx + 1);
   ts.onchange = async e => {
@@ -829,6 +835,7 @@ async function release(key){
   cleanup = () => {
     window.removeEventListener("message", onMsg);
     document.removeEventListener("visibilitychange", onHide);
+    document.removeEventListener("pointerdown", onDocDown);
     window.removeEventListener("pagehide", onPageHide);
     document.removeEventListener("fullscreenchange", onFsChange);
     document.removeEventListener("webkitfullscreenchange", onFsChange);

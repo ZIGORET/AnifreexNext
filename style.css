@@ -320,9 +320,15 @@ html.ny header::after{content:"";position:absolute;left:0;right:0;bottom:-8px;he
 @keyframes nyb{50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){html.ny header::after{animation:none}}
 /* --- новогодняя красота --- */
-html.ny #ny{width:calc(100% - 24px);max-width:1068px;padding:14px 18px;border-radius:22px;color:#fff;background:radial-gradient(circle at 12% 20%,#fff5 1px,#0000 2px) 0 0/38px 34px,linear-gradient(120deg,#0f3d5c,#5a1f4e 55%,#8a1f2b);border:1px solid #ffffff33;box-shadow:0 8px 24px #0004,0 0 18px #ffd23f22}
+html.ny #ny{width:calc(100% - 24px);max-width:1068px;padding:11px 14px;border-radius:22px;color:#fff;background:radial-gradient(circle at 12% 20%,#fff5 1px,#0000 2px) 0 0/38px 34px,linear-gradient(120deg,#0f3d5c,#5a1f4e 55%,#8a1f2b);border:1px solid #ffffff33;box-shadow:0 8px 24px #0004,0 0 18px #ffd23f22}
 html.ny #ny[hidden]{display:none}
 html.ny #ny .btn{background:#ffd23f!important;color:#3a2500;border:0;font-weight:700;white-space:nowrap}
+/* Текст плашки — всегда в одну строку: не переносится и не налезает на кнопку.
+   Кнопка не сжимается, а текст при нехватке места аккуратно уменьшается. */
+#ny{gap:9px}
+#ny>span{flex:1 1 auto;min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,3.3vw,15px)}
+#ny>span small{display:block;white-space:normal;font-weight:400;opacity:.85;font-size:12px}
+#ny>.btn{flex:none;padding:8px 12px;font-size:13.5px}
 html.ny header::after{bottom:-13px;height:16px;background:radial-gradient(circle at 10px 9px,#ff5a5f 4px,#ff5a5f55 6px,#0000 8px) 0 0/80px 16px repeat-x,radial-gradient(circle at 30px 11px,#ffd23f 4px,#ffd23f55 6px,#0000 8px) 0 0/80px 16px repeat-x,radial-gradient(circle at 50px 9px,#3ddc84 4px,#3ddc8455 6px,#0000 8px) 0 0/80px 16px repeat-x,radial-gradient(circle at 70px 11px,#4ea8ff 4px,#4ea8ff55 6px,#0000 8px) 0 0/80px 16px repeat-x,linear-gradient(#3a5a4488,#3a5a4488) 0 3px/100% 2px no-repeat,var(--bg)}
 /* --- сугроб внутри панели --- */
 .tabs .pill,.tabs>a{position:relative;overflow:visible!important}
@@ -475,14 +481,11 @@ html[data-brut] .homebar #rnd{background:var(--acc)!important}
 /* салют на canvas */
 .anx-fw{position:fixed;inset:0;z-index:45;pointer-events:none}
 /* блок подборок на главной */
-.anx-tools{display:grid;gap:10px;margin-bottom:16px}
-.anx-tools button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 16px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--text);transition:transform .15s}
-.anx-tools button:active{transform:scale(.99)}
-.anx-tools button i{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#000))}
-.anx-tools button span{flex:1;min-width:0;display:flex;flex-direction:column}
-.anx-tools button b{font-weight:700}
-.anx-tools button small{color:var(--dim);font-size:12.5px}
-.anx-tools button em{flex:none;color:var(--dim);display:grid;place-items:center}
+.anx-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.anx-tools .anxtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px 8px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;color:var(--text);text-align:center;transition:transform .15s}
+.anx-tools .anxtile:active{transform:scale(.97)}
+.anx-tools .anxtile i{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#000))}
+.anx-tools .anxtile span{font-size:12.5px;font-weight:600;line-height:1.2}
 /* ползунки вайб-поиска */
 .vrow{display:grid;gap:6px;font-size:13.5px;color:var(--dim);margin:2px 0}
 .vrow input[type=range]{width:100%;accent-color:var(--acc)}

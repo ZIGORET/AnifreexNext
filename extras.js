@@ -35,6 +35,11 @@
   // время суток по часу
   const dayPart = h => h < 5 ? "ночью" : h < 12 ? "утром" : h < 18 ? "днём" : "вечером";
 
+  // Слово-склонение БЕЗ числа. Существующий plur() (storage.js) возвращает
+  // «n слово», но в Wrapped число уже показано отдельно — иначе оно задваивалось
+  // («2 2 серии», «~1 1 час»). Здесь — только правильная форма слова.
+  const plurWord = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+
   // обрезаем длинный текст под ширину холста
   function fitText(g, text, max) {
     text = String(text == null ? "" : text);
@@ -65,7 +70,7 @@
     g.fillStyle = "#ff7a8a"; g.font = "800 170px 'Unbounded',system-ui,sans-serif";
     g.fillText(String(D.epsCount), W / 2, 420);
     g.fillStyle = "#fff"; g.font = "600 38px 'Onest',system-ui,sans-serif";
-    g.fillText("серий · ~" + D.hours + " ч", W / 2, 478);
+    g.fillText(plurWord(D.epsCount, "серия", "серии", "серий") + " · ~" + D.hours + " ч", W / 2, 478);
     const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
     const rows = [
       ["Любимый жанр", cap(D.genre)],
@@ -137,11 +142,11 @@
     const hasData = epsCount > 0 || all.length > 0;
     const tRow = (t, i) => '<a class="wr-top" href="#/release/' + esc(t.k) + '"><span class="wr-no">' + (i + 1) + "</span>"
       + posterImg(t.d && t.d.posterUrl) + "<div><b>" + esc((t.d && t.d.title) || "Без названия") + "</b><small>"
-      + t.n + " " + plur(t.n, "серия", "серии", "серий") + "</small></div></a>";
+      + plur(t.n, "серия", "серии", "серий") + "</small></div></a>";
 
     anxModal(
       '<div class="wr-head"><b>' + svg("sparkles", 22) + " Anifreex Wrapped</b><small>" + esc(label) + "</small></div>"
-      + '<div class="wr-hero"><b>' + epsCount + "</b><span>" + plur(epsCount, "серия", "серии", "серий") + " · ~" + hours + " " + plur(hours, "час", "часа", "часов") + "</span><small>Время примерное: считаем примерно по 24 минуты на серию</small></div>"
+      + '<div class="wr-hero"><b>' + epsCount + "</b><span>" + plurWord(epsCount, "серия", "серии", "серий") + " · ~" + hours + " " + plurWord(hours, "час", "часа", "часов") + "</span><small>Время примерное: считаем примерно по 24 минуты на серию</small></div>"
       + (top.length ? '<div class="wr-block"><h3>Топ-5 тайтлов</h3><div class="wr-tops">' + top.map(tRow).join("") + "</div></div>" : "")
       + '<div class="wr-grid">'
       + '<div class="wr-cell"><small>Любимый жанр</small><b>' + (favGenre ? esc(favGenre) : '<span class="dim">мало данных</span>') + "</b></div>"
@@ -153,7 +158,7 @@
       + '<div class="chips" style="margin-top:6px"><button class="btn pri" id="wdSave">' + svg("share", 16) + " Скачать картинкой</button><button class=\"btn\" id=\"wdShare\">Поделиться</button><button class=\"btn\" data-x=\"1\">Закрыть</button></div>"
     );
 
-    const shareText = "Мои итоги anifreex " + label + ": " + epsCount + " серий (~" + hours + " ч). Любимый жанр: "
+    const shareText = "Мои итоги anifreex " + label + ": " + epsCount + " " + plurWord(epsCount, "серия", "серии", "серий") + " (~" + hours + " " + plurWord(hours, "час", "часа", "часов") + "). Любимый жанр: "
       + (favGenre || "—") + ". Средняя оценка: " + (avg ? avg.toFixed(1) : "—") + ".";
     $("#wdShare").onclick = function () {
       if (navigator.share) { navigator.share({ title: "Anifreex Wrapped", text: shareText, url: location.origin + location.pathname }).catch(function () {}); return; }
@@ -406,11 +411,12 @@
     if (old) old.remove();
     const wrap = document.createElement("div");
     wrap.className = "anx-tools"; wrap.id = "anxtools";
-    const item = (k, ic, c, t, dsc) => '<button data-anx="' + k + '"><i style="--c:' + c + '">' + svg(ic, 22) + "</i><span><b>" + t + "</b><small>" + dsc + "</small></span><em>" + svg("chevron-right", 18) + "</em></button>";
+    // Компактная плитка: только иконка и короткая подпись под ней (без описаний).
+    const item = (k, ic, c, t) => '<button class="anxtile" data-anx="' + k + '" aria-label="' + t + '"><i style="--c:' + c + '">' + svg(ic, 22) + "</i><span>" + t + "</span></button>";
     wrap.innerHTML =
-      item("vibe", "sparkles", "#a86fe0", "Подобрать по вайбу", "Настроение ползунками под ваш вкус")
-      + item("time", "history", "#2fb877", "Подобрать под время", "Есть 25 минут, час или весь вечер?")
-      + item("together", "heart", "#e5647a", "Что посмотреть вдвоём", "Списки друга по коду — только для чтения");
+      item("vibe", "sparkles", "#a86fe0", "По вайбу")
+      + item("time", "history", "#2fb877", "Под время")
+      + item("together", "heart", "#e5647a", "Вдвоём");
     const anchor = document.querySelector(".homebar") || document.querySelector(".pills");
     if (anchor) anchor.after(wrap); else app.prepend(wrap);
     wrap.onclick = function (e) {

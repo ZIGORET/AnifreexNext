@@ -61,6 +61,7 @@ async function release(key){
       <div class="pmsg" id="pmsg">Выберите озвучку и серию</div>
       <div class="spd" id="spd" hidden>${svg("ffw", 15, 2)} 2×</div>
       <button class="btn pri" id="skip" hidden></button>
+      <button class="btn" id="skipf" hidden>Пропустить филлер</button>
       <button class="p2x" id="p2x" hidden aria-label="Ускорение ×2">×2</button>
     </div>
     <div class="pbar glass">
@@ -98,7 +99,7 @@ async function release(key){
     ${v.desc ? `<div class="descr" id="descr"><p id="descrTxt">${esc(v.desc)}</p><button class="btn" id="dmore" hidden>Ещё</button></div>` : ""}
     <div id="rel"></div></div>`;
 
-  const fr = $("#fr"), pmsg = $("#pmsg"), ts = $("#ts"), ss = $("#ss"), qs = $("#qs"), skip = $("#skip");
+  const fr = $("#fr"), pmsg = $("#pmsg"), ts = $("#ts"), ss = $("#ss"), qs = $("#qs"), skip = $("#skip"), skipf = $("#skipf");
   const epanel = $("#epanel"), epick = $("#epick"), eplab = $("#eplab");
   const sb = $("#stbtn"), fb = $("#favbtn"), sm = $("#stmenu");
   const tapx = $("#tapx"), spd = $("#spd"), fsb = $("#fsBtn");
@@ -484,6 +485,19 @@ async function release(key){
   }
   skip.onclick = () => { const t = +skip.dataset.seek || 0; skip.hidden = true; if (t > 0) seekTo(t); };
 
+  // Функция 5: «Пропустить филлер». Anixart помечает часть серий полем is_filler.
+  // Кнопку показываем, только когда для текущей серии признак есть и он true —
+  // ничего не выдумываем. Нажатие ведёт к следующей не-филлер серии.
+  let curFiller = false;
+  function updateFiller(){ if (skipf) skipf.hidden = !curFiller; }
+  if (skipf) skipf.onclick = () => {
+    let n = idx + 1;
+    while (n < eps.length && eps[n] && eps[n].is_filler === true) n++;
+    if (n < eps.length) play(n);
+    else if (idx + 1 < eps.length) play(idx + 1);
+    else toast("Серии закончились");
+  };
+
   // перемотка по полосе прогресса: клик и перетаскивание
   const track = $("#prog .track");
   if (track){
@@ -731,7 +745,7 @@ async function release(key){
   async function play(i, noFallback){
     if (i < 0 || i >= eps.length) return;
     idx = i;
-    pmsg.textContent = "Загрузка серии…"; pmsg.style.display = "grid"; skip.hidden = true;
+    pmsg.textContent = "Загрузка серии…"; pmsg.style.display = "grid"; skip.hidden = true; skipf.hidden = true; curFiller = false;
     tapx.hidden = true; spd.hidden = true; holding = false; clearTimeout(holdTimer); holdTimer = 0;
     let ep = null;
     try { ep = (await anix.target(id, srcs[si].id, eps[i].position)).episode; } catch(e){}
@@ -747,6 +761,7 @@ async function release(key){
       pmsg.style.display = "grid"; return;
     }
     segments = ep.segments || null; autoSkipAt = 0;
+    curFiller = ep.is_filler === true; updateFiller();   // кнопка «Пропустить филлер»
     curUrl = cleanPlayerUrl(ep.url); curTime = 0; dur = 0; paintProg();
     updOpen();
     // если ссылка этой серии уже предзагружена — стартуем сразу по кэшу
@@ -759,6 +774,8 @@ async function release(key){
     saveItem(v, {ep: i, pos: eps[i].position, q: quality});
     logView(v.key, v.title, epName(i));
     sync(); skip.hidden = true;   // метки применит updateSkip по ходу времени
+    // Функция 7: график настроения под плеером — по текущей серии
+    if (typeof moodUI === "function") moodUI(v);
   }
 
   async function loadSources(){
@@ -778,7 +795,7 @@ async function release(key){
   $("#next").onclick = () => play(idx + 1);
   ts.onchange = async e => {
     ti = +e.target.value; closePanel();
-    saveItem(v, {voice: trs[ti] ? trs[ti].id : null});
+    saveItem(v, {voice: trs[ti] ? trs[ti].id : null, voiceName: trs[ti] ? (trs[ti].name || null) : null});
     await loadSources(); await loadEps(); idx = 0; sync();
     if (location.hash !== here) return;
     if (eps.length) play(0); else { eplab.textContent = "Нет серий"; pmsg.textContent = "Для этой озвучки нет доступных серий."; pmsg.style.display = "grid"; }
@@ -860,6 +877,9 @@ async function release(key){
   };
 
   saveItem(v, {genres: v.genres});
+  // имя выбранной озвучки — новое поле voiceName (старое voice не трогаем),
+  // нужно для «любимой озвучки» в Anifreex Wrapped
+  if (trs[ti]) saveItem(v, {voiceName: trs[ti].name || null});
   paintStatus(); sync(); updOpen();
   $("#myr").value = (db[v.key] || {}).rating || ""; $("#mynote").value = (db[v.key] || {}).note || "";
   $("#myr").onchange = e => { saveItem(v, {rating: +e.target.value || null, ratedAt: Date.now()}); toast("Оценка сохранена"); };

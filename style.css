@@ -667,3 +667,79 @@ body.design-updated .bento .blind small{font-size:10.5px;opacity:.9;text-align:c
 .stage.hasmenu #skip{bottom:calc(var(--cth,150px) + 14px)}
 .stage.hasmenu #skipf{bottom:calc(var(--cth,150px) + 66px)}
 .stage.hasmenu .nextpeek{bottom:calc(var(--cth,150px) + 14px)}
+
+/* ===================== оверлей управления HLS-плеера ===================== */
+/* Свой интерфейс поверх видео только для основного (HLS) плеера. Внешний
+   iframe-плеер (Kodik и пр.) это не затрагивает: там #pui скрыт, а меню
+   остаётся под плеером как раньше. Медиа-запросы, размер шрифта html/body
+   и viewport не затрагиваются. */
+.pui{position:absolute;inset:0;z-index:9;pointer-events:none;color:#fff;
+  transition:opacity .18s,visibility .18s}
+.pui[hidden]{display:none}
+.pui.hide{opacity:0;visibility:hidden;pointer-events:none}
+.pui-top,.pui-mid,.pui-bot,.pui-pills,.pui-actions{pointer-events:none}
+.pui button,.pui .pui-pill,.pui .pui-seek{pointer-events:auto}
+
+/* верх: назад, название, пилюли серии/озвучки, шестерёнка и замок */
+.pui-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;
+  padding:10px 12px calc(26px + env(safe-area-inset-top));
+  background:linear-gradient(#000c,#0006 55%,transparent)}
+.pui-back,.pui-rb{border:0;background:#0006;color:#fff;cursor:pointer;
+  width:38px;height:38px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .15s,transform .15s}
+.pui-back:hover,.pui-rb:hover{background:#000a}
+.pui-back:active,.pui-rb:active{transform:scale(.92)}
+.pui-title{flex:1 1 auto;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 6px #000a}
+.pui-pills{display:flex;gap:6px;flex:0 0 auto;max-width:56%;min-width:0}
+.pui-pill{display:inline-flex;align-items:center;gap:4px;max-width:210px;min-width:0;
+  padding:6px 12px;border-radius:999px;border:1px solid #ffffff2e;background:#0009;color:#fff;
+  font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .15s}
+.pui-pill:hover{background:color-mix(in srgb,var(--acc) 30%,#0009)}
+.pui-pill span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pui-pill svg{flex:0 0 auto;opacity:.85}
+.pui-actions{display:flex;gap:6px;flex:0 0 auto;align-items:center}
+
+/* центр: предыдущая серия / пауза-плей / следующая серия */
+.pui-mid{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+  display:flex;align-items:center;justify-content:center;gap:24px}
+.pui-c{width:52px;height:52px;border-radius:50%;border:0;background:#0007;color:#fff;cursor:pointer;
+  display:grid;place-items:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  transition:background .15s,transform .15s}
+.pui-c:hover{background:#000a}
+.pui-c:active{transform:scale(.92)}
+.pui-c:disabled{opacity:.3;cursor:default}
+.pui-c.big{width:72px;height:72px}
+
+/* низ: полоса прогресса, время, PiP и полный экран */
+.pui-bot{position:absolute;left:0;right:0;bottom:0;
+  padding:28px 14px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,#000c)}
+.pui-seek{position:relative;height:22px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.pui-seek i{position:relative;display:block;width:100%;height:4px;border-radius:999px;background:#fff3}
+.pui-seek .fil{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--acc)}
+.pui-seek .seg{position:absolute;top:0;bottom:0;border-radius:999px;background:#ffffffb0}
+.pui-row{display:flex;align-items:center;gap:10px;margin-top:4px}
+.pui-time{font-size:12px;font-variant-numeric:tabular-nums;color:#eaeaf6;text-shadow:0 1px 4px #000a}
+.pui-row .pui-actions{margin-left:auto}
+
+/* замок: при блокировке виден только замок, остальное управление скрыто */
+.pui.locked .pui-back,.pui.locked .pui-title,.pui.locked .pui-pills,
+.pui.locked #puiGear,.pui.locked .pui-mid,.pui.locked .pui-bot{display:none}
+.pui.locked .pui-top{justify-content:flex-end;background:linear-gradient(#0009,transparent)}
+
+/* меню-шестерёнка: панель справа поверх видео */
+.pui-set{position:absolute;right:0;top:0;bottom:0;z-index:15;width:min(285px,82%);
+  display:flex;flex-direction:column;gap:2px;overflow:auto;
+  padding:calc(14px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+  background:color-mix(in srgb,#05060c 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:#fff;box-shadow:-10px 0 30px #0006}
+.pui-set[hidden]{display:none}
+.pui-set-h{display:flex;align-items:center;gap:8px;padding:4px 6px 10px;font:700 14px var(--head);opacity:.9}
+.pui-setrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px;border:0;border-radius:12px;background:transparent;color:inherit;
+  font-size:14px;cursor:pointer;text-align:left;transition:background .15s}
+.pui-setrow:hover{background:#ffffff1a}
+.pui-setrow[hidden]{display:none}
+.pui-setrow b{color:#cfd2e6;font-weight:600;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

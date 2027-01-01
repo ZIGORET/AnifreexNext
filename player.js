@@ -54,6 +54,43 @@ async function release(key){
         <button id="pPip" aria-label="Картинка в картинке">${svg("pip", 20)}</button>
         <button id="pFull" aria-label="Полный экран">${svg("expand", 20)}</button>
       </div>
+      <div class="pui" id="pui" hidden>
+        <div class="pui-top">
+          <button class="pui-back" id="puiBack" aria-label="Назад">${svg("arrow-left", 22)}</button>
+          <div class="pui-title" id="puiTitle"></div>
+          <div class="pui-pills">
+            <button class="pui-pill" id="puiEp"><span id="puiEpT">Серия</span>${svg("chevron-down", 14)}</button>
+            <button class="pui-pill" id="puiTr"><span id="puiTrT">Озвучка</span>${svg("chevron-down", 14)}</button>
+          </div>
+          <div class="pui-actions">
+            <button class="pui-rb" id="puiGear" aria-label="Настройки">${svg("settings", 20)}</button>
+            <button class="pui-rb" id="puiLock" aria-label="Заблокировать управление">${svg("lock", 20)}</button>
+          </div>
+        </div>
+        <div class="pui-mid">
+          <button class="pui-c" id="puiPrev" aria-label="Предыдущая серия">${svg("chevron-left", 26)}</button>
+          <button class="pui-c big" id="puiPlay" aria-label="Плей/пауза">${svg("play-fill", 32)}</button>
+          <button class="pui-c" id="puiNext" aria-label="Следующая серия">${svg("chevron-right", 26)}</button>
+        </div>
+        <div class="pui-bot" id="puiBot">
+          <div class="pui-seek" id="puiSeek"><i><b class="seg" id="puiSeg" style="display:none"></b><b class="fil" id="puiFil"></b></i></div>
+          <div class="pui-row">
+            <span class="pui-time" id="puiTime">0:00 / —</span>
+            <div class="pui-actions">
+              <button class="pui-rb" id="puiPip" aria-label="Картинка в картинке">${svg("pip", 20)}</button>
+              <button class="pui-rb" id="puiFull" aria-label="Полный экран">${svg("expand", 20)}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pui-set" id="puiSet" hidden>
+        <div class="pui-set-h">${svg("settings", 18)}<span>Настройки</span></div>
+        <button class="pui-setrow" data-set="q"><span>Качество</span><b id="setQ">—</b></button>
+        <button class="pui-setrow" data-set="s"><span>Источник</span><b id="setS">—</b></button>
+        <button class="pui-setrow" data-set="r"><span>Скорость</span><b id="setR">1×</b></button>
+        <button class="pui-setrow" data-set="k"><span>Пропуск опенинга</span><b id="setK">Кнопкой</b></button>
+      </div>
+      <select id="puiSkip" hidden aria-hidden="true"><option value="auto">Авто</option><option value="btn">Кнопкой</option><option value="off">Выкл</option></select>
       <div class="tapx" id="tapx" hidden></div>
       <div class="psw" id="psw" hidden></div>
       <button class="nextpeek" id="nextpeek" hidden><span>Следующая серия</span>${svg("chevron-right", 18)}</button>
@@ -114,6 +151,12 @@ async function release(key){
   const vd = $("#vd"), pctl = $("#pctl"), pdblEl = $("#pdbl"), pbig = $("#pbig"), stageEl = $(".stage"), p2x = $("#p2x");
   const psw = $("#psw"), nextpeek = $("#nextpeek"), perr = $("#perr"), perrmsg = $("#perrmsg"), perrbtn = $("#perrbtn");
   const pbar = $("#pbar"), holder = stageEl.parentNode, progEl = $("#prog");
+  const pui = $("#pui"), puiSet = $("#puiSet"), puiBot = $("#puiBot"), puiSeek = $("#puiSeek");
+  const puiTitle = $("#puiTitle"), puiEpT = $("#puiEpT"), puiTrT = $("#puiTrT");
+  const puiTime = $("#puiTime"), puiFil = $("#puiFil"), puiSeg = $("#puiSeg"), puiPlay = $("#puiPlay");
+  const puiPrev = $("#puiPrev"), puiNext = $("#puiNext"), puiLock = $("#puiLock"), puiSkip = $("#puiSkip");
+  const setQ = $("#setQ"), setS = $("#setS"), setR = $("#setR"), setK = $("#setK");
+  const setQrow = puiSet.querySelector('[data-set="q"]'), setSrow = puiSet.querySelector('[data-set="s"]');
   const sheet = $("#sheet"), sheetB = $("#sheetB"), sheetT = $("#sheetT"), sheetX = $("#sheetX"), sheetbk = $("#sheetbk");
   const tsBtn = $("#tsBtn"), ssBtn = $("#ssBtn"), qsBtn = $("#qsBtn"), tsL = $("#tsL"), ssL = $("#ssL"), qsL = $("#qsL");
   qs.innerHTML = QUAL.map(q => `<option${q === quality ? " selected" : ""}>${q}</option>`).join("");
@@ -141,50 +184,56 @@ async function release(key){
   let autoLock = 0;        // защита от двойного автоперехода к следующей серии
   let pre = null;          // предзагрузка следующей серии: {i, url, links, pick}
   let sheetSel = null;     // <select>, для которого открыта шторка выбора
+  let locked = false;      // замок блокировки управления поверх видео
 
-  // ---------------------- меню поверх видео (только свой плеер) ------------
-  // В своём (HLS) плеере меню управления просмотром (серии, озвучка, источник,
-  // качество) живёт оверлеем прямо в кадре — тем же слоем, что и остальные
-  // контролы. Разметка и обработчики те же, что и раньше в меню под плеером,
-  // просто элементы переносятся внутрь .stage. Для iframe-плеера (Kodik и пр.)
-  // оверлея нет — меню остаётся под плеером, как было.
+  // ---------------------- интерфейс поверх видео (только свой плеер) -------
+  // В своём (HLS) плеере управление вынесено в собственный оверлей #pui:
+  // сверху — назад/название/пилюли серии и озвучки/шестерёнка/замок, по центру —
+  // перемотка серий и пауза, снизу — полоса прогресса, время, PiP и фулскрин.
+  // Прежнее меню под плеером (серии, озвучка, источник, качество — #pbar)
+  // в этом режиме скрыто, но сами <select> и их обработчики остаются в DOM —
+  // новый интерфейс лишь вызывает те же штатные действия. Для iframe-плеера
+  // (Kodik и пр.) оверлея нет — меню остаётся под плеером, как было.
   function ownLayout(on){
     if (on){
-      if (pbar.parentNode !== stageEl) stageEl.appendChild(pbar);
       if (epanel.parentNode !== stageEl) stageEl.appendChild(epanel);
-      pbar.classList.add("ovl"); epanel.classList.add("ovl");
+      epanel.classList.add("ovl");
+      pbar.style.display = "none";     // меню ушло в оверлей плеера — под ним не дублируем
+      pui.hidden = false;
       stageEl.classList.add("hasmenu");
     } else {
-      closeSheet(); closePanel();
-      pbar.classList.remove("ovl", "hide"); epanel.classList.remove("ovl");
+      closeSheet(); closePanel(); closeSet();
+      pbar.style.display = ""; epanel.classList.remove("ovl");
+      pui.hidden = true; pui.classList.remove("hide", "locked");
+      locked = false;
       stageEl.classList.remove("hasmenu");
       stageEl.style.removeProperty("--pctlh"); stageEl.style.removeProperty("--cth");
-      if (pbar.parentNode !== holder) holder.insertBefore(pbar, stageEl.nextSibling);
       if (epanel.parentNode !== holder) holder.insertBefore(epanel, progEl ? progEl.nextSibling : null);
     }
   }
   // Высота нижних контролов — чтобы кнопки «Пропустить опенинг» и «Следующая
-  // серия» не оказывались под меню.
+  // серия» не оказывались под новым нижним блоком оверлея.
   function measureCtl(){
     if (!ownMode) return;
-    const ph = pctl.hidden ? 0 : pctl.getBoundingClientRect().height;
-    const bh = pbar.getBoundingClientRect().height;
-    stageEl.style.setProperty("--pctlh", Math.round(ph) + "px");
-    stageEl.style.setProperty("--cth", Math.round(ph + bh) + "px");
+    const bh = puiBot ? puiBot.getBoundingClientRect().height : 0;
+    stageEl.style.setProperty("--pctlh", "0px");
+    stageEl.style.setProperty("--cth", Math.round(bh + 12) + "px");
   }
-  // Подписи кнопок-триггеров шторок совпадают с текущим выбором.
+  // Подписи кнопок-триггеров шторок и пилюль оверлея совпадают с текущим выбором.
   function paintSel(){
     const t = ts.options[ts.selectedIndex], s = ss.options[ss.selectedIndex], q = qs.options[qs.selectedIndex];
     tsL.textContent = t ? t.textContent : "Озвучка";
     ssL.textContent = s ? s.textContent : "Источник";
     qsL.textContent = q ? q.textContent : "Качество";
+    if (puiTrT) puiTrT.textContent = tsL.textContent;
+    if (puiSet && !puiSet.hidden) updateSet();
   }
-  const paintBackdrop = () => { sheetbk.hidden = !ownMode || (sheet.hidden && epanel.hidden); };
+  const paintBackdrop = () => { sheetbk.hidden = !ownMode || (sheet.hidden && epanel.hidden && puiSet.hidden); };
   function closeSheet(){ sheet.hidden = true; sheetSel = null; paintBackdrop(); }
   // Шторка выбора: список опций текущего <select>. По выбору пункта просто
   // меняем значение и шлём штатный change — логика смены не переписывается.
   function openSheet(sel, title){
-    closePanel();
+    closePanel(); closeSet();
     sheetSel = sel;
     const opts = Array.from(sel.options);
     sheetT.textContent = title;
@@ -203,12 +252,35 @@ async function release(key){
     s.dispatchEvent(new Event("change"));
   };
   sheetX.onclick = () => closeSheet();
-  sheetbk.onclick = () => { closeSheet(); if (!epanel.hidden) closePanel(); };
+  sheetbk.onclick = () => { closeSheet(); if (!epanel.hidden) closePanel(); if (!puiSet.hidden) closeSet(); };
   tsBtn.onclick = () => openSheet(ts, "Озвучка");
   ssBtn.onclick = () => openSheet(ss, "Источник");
   qsBtn.onclick = () => openSheet(qs, "Качество");
   // любое касание меню продлевает показ контролов
   pbar.addEventListener("pointerdown", () => { if (ownMode) showCtl(); });
+
+  // ---- меню-шестерёнка оверлея: качество, источник, скорость, пропуск опенинга
+  function updateSet(){
+    setQ.textContent = (qs.selectedIndex >= 0 && qs.options[qs.selectedIndex]) ? qs.options[qs.selectedIndex].textContent : quality;
+    setS.textContent = (ss.selectedIndex >= 0 && ss.options[ss.selectedIndex]) ? ss.options[ss.selectedIndex].textContent : "—";
+    setR.textContent = (+vd.playbackRate || 1) + "×";
+    setK.textContent = ({ auto: "Авто", btn: "Кнопкой", off: "Выкл" })[S.skip || "btn"] || "Кнопкой";
+    puiSkip.value = S.skip || "btn";
+    setQrow.hidden = qs.options.length < 2;        // нет выбора качества — строку не показываем
+    setSrow.hidden = srcs.length < 2;              // источник один — строку не показываем
+  }
+  function openSet(){ updateSet(); puiSet.hidden = false; paintBackdrop(); showCtl(); }
+  function closeSet(){ puiSet.hidden = true; paintBackdrop(); }
+  $("#puiGear").onclick = () => { if (locked) return; puiSet.hidden ? openSet() : closeSet(); };
+  puiSet.onclick = e => {
+    const b = e.target.closest("[data-set]"); if (!b) return;
+    const k = b.dataset.set;
+    if (k === "q") openSheet(qs, "Качество");
+    else if (k === "s") openSheet(ss, "Источник");
+    else if (k === "r") openSheet($("#pRate"), "Скорость");
+    else if (k === "k") openSheet(puiSkip, "Пропуск опенинга");
+  };
+  puiSkip.onchange = () => { S.skip = puiSkip.value; saveS(); if (paintSel) paintSel(); updateSet(); toast("Пропуск опенинга: " + setK.textContent); };
 
   const proxyURL = () => String(S.proxy || "").trim().replace(/\/+$/, "");
   const useOwn = () => S.own !== false;   // свой плеер включён по умолчанию
@@ -354,21 +426,31 @@ async function release(key){
     const vol = $("#pVol"); if (document.activeElement !== vol) vol.value = vd.muted ? 0 : vd.volume;
     const sel = $("#pRate"), rr = String(vd.playbackRate);
     if ([...sel.options].some(o => o.value === rr)) sel.value = rr;
+    // новый оверлей: центр, время, полоса прогресса и метка опенинга
+    if (puiPlay) puiPlay.innerHTML = svg(vd.paused ? "play-fill" : "pause-fill", 32);
+    if (puiTime) puiTime.textContent = fmt(cur) + " / " + (d ? fmt(d) : "—");
+    if (puiFil) puiFil.style.width = d ? Math.min(100, cur / d * 100) + "%" : "0";
+    const op = segments && (segments.opening || segments.skip);
+    if (puiSeg){
+      if (op && d && op.end > op.start){ puiSeg.style.display = "block"; puiSeg.style.left = (op.start / d * 100) + "%"; puiSeg.style.width = ((op.end - op.start) / d * 100) + "%"; }
+      else puiSeg.style.display = "none";
+    }
+    if (puiSet && !puiSet.hidden) updateSet();
     updateNextPeek();
   }
-  function showCtl(){ if (!ownMode) return; pctl.classList.remove("hide"); pbar.classList.remove("hide"); measureCtl(); clearTimeout(ctlTimer); if (!vd.paused) hideCtlSoon(); }
+  function showCtl(){ if (!ownMode) return; pui.classList.remove("hide"); measureCtl(); clearTimeout(ctlTimer); if (!vd.paused && !locked) hideCtlSoon(); }
   function hideCtlSoon(){
     clearTimeout(ctlTimer);
     ctlTimer = setTimeout(() => {
-      if (ownMode && !vd.paused && pmsg.style.display === "none" && sheet.hidden && epanel.hidden){ pctl.classList.add("hide"); pbar.classList.add("hide"); }
-    }, 3200);
+      if (ownMode && !vd.paused && !locked && pmsg.style.display === "none" && sheet.hidden && epanel.hidden && puiSet.hidden) pui.classList.add("hide");
+    }, 3000);
   }
 
   // Кнопка «следующая серия» поверх видео — появляется за 20 секунд до конца.
   function updateNextPeek(){
     if (!nextpeek) return;
     const near = dur > 0 && curTime > 0 && (dur - curTime) <= 20;
-    nextpeek.hidden = !(near && idx < eps.length - 1);
+    nextpeek.hidden = !(near && idx < eps.length - 1 && !locked);
   }
   // Индикатор жестов (громкость/яркость).
   function showSwipe(icon, text){
@@ -385,7 +467,7 @@ async function release(key){
     perrmsg.textContent = msg || "Не удалось загрузить поток.";
     perr.hidden = false; pbig.hidden = true; nextpeek.hidden = true;
     const pb = $("#pbuf"); if (pb) pb.hidden = true;
-    pctl.classList.add("hide");
+    pui.classList.add("hide");
   }
   function retryStream(){
     if (!curUrl) return;
@@ -415,7 +497,7 @@ async function release(key){
     vd.hidden = false; fr.hidden = true; fr.src = "about:blank";
     stageEl.dataset.mode = "own";
     ownLayout(true);
-    pctl.hidden = false; pctl.classList.remove("hide"); pbar.classList.remove("hide"); pbig.hidden = true; tapx.hidden = false; p2x.hidden = true;
+    pctl.hidden = true; pui.classList.remove("hide", "locked"); locked = false; pbig.hidden = true; tapx.hidden = false; p2x.hidden = true;
     applyBright(bright);
     pmsg.style.display = "none";
     if (window.Hls && window.Hls.isSupported()){
@@ -450,7 +532,7 @@ async function release(key){
     vd.hidden = true; fr.hidden = false;
     stageEl.dataset.mode = "";
     ownLayout(false);
-    pctl.hidden = true; pctl.classList.remove("hide"); pbig.hidden = true; tapx.hidden = true;
+    pctl.hidden = true; pbig.hidden = true; tapx.hidden = true;
     pmsg.style.display = "none";
     iframeRate = 1;
     pendingResume = (at > 3 ? at : resumeSeek());
@@ -467,7 +549,7 @@ async function release(key){
     perr.hidden = true;
     try { vd.pause(); } catch(e){}
     vd.hidden = true; fr.hidden = true; fr.src = "about:blank";
-    stageEl.dataset.mode = ""; pctl.hidden = true; pbar.classList.add("hide"); pbig.hidden = true; tapx.hidden = true; p2x.hidden = true;
+    stageEl.dataset.mode = ""; pctl.hidden = true; pui.classList.add("hide"); pbig.hidden = true; tapx.hidden = true; p2x.hidden = true;
     pmsg.textContent = "Готовим поток…"; pmsg.style.display = "grid";
     try {
       const d = cached && cached.links ? { default: cached.pick, qualities: cached.links } : await resolveStream(url);
@@ -562,6 +644,7 @@ async function release(key){
   // (seekTo умеет оба).
   let autoSkipAt = 0;
   function updateSkip(){
+    if (locked){ skip.hidden = true; return; }
     const op = segments && (segments.opening || segments.skip);
     const mode = S.skip || "btn";
     const inside = op && op.is_skippable !== false && curTime >= op.start && curTime < op.end;
@@ -579,7 +662,7 @@ async function release(key){
   // Кнопку показываем, только когда для текущей серии признак есть и он true —
   // ничего не выдумываем. Нажатие ведёт к следующей не-филлер серии.
   let curFiller = false;
-  function updateFiller(){ if (skipf) skipf.hidden = !curFiller; }
+  function updateFiller(){ if (skipf) skipf.hidden = !curFiller || locked; }
   if (skipf) skipf.onclick = () => {
     let n = idx + 1;
     while (n < eps.length && eps[n] && eps[n].is_filler === true) n++;
@@ -625,8 +708,8 @@ async function release(key){
     clearTimeout(pdblEl._t); pdblEl._t = setTimeout(() => pdblEl.classList.remove("on"), 600);
   }
   tapx.addEventListener("pointerdown", e => {
-    if (!ownMode || !curUrl) return;
-    ctlWasHidden = pctl.classList.contains("hide");
+    if (!ownMode || !curUrl || locked) return;
+    ctlWasHidden = pui.classList.contains("hide");
     showCtl();
     try { tapx.setPointerCapture(e.pointerId); } catch(_){}
     tapStartX = e.clientX;
@@ -637,7 +720,7 @@ async function release(key){
     holdTimer = setTimeout(() => { if (!swipe || !swipe.active){ holding = true; setRate(2); spd.hidden = false; } }, 260);
   });
   tapx.addEventListener("pointermove", e => {
-    if (!ownMode || !swipe) return;
+    if (!ownMode || locked || !swipe) return;
     const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
     if (!swipe.active){
       if (Math.abs(dy) < 12) return;                              // ещё не жест
@@ -655,7 +738,7 @@ async function release(key){
     }
   });
   tapx.addEventListener("pointerup", e => {
-    if (!ownMode) return;
+    if (!ownMode || locked) return;
     const wasSwipe = swipe && swipe.active;
     swipe = null;
     if (wasSwipe){ clearTimeout(holdTimer); holdTimer = 0; paintCtl(); showCtl(); return; }
@@ -709,6 +792,46 @@ async function release(key){
   nextpeek.onclick = () => play(idx + 1);
   perrbtn.onclick = retryStream;
 
+  // ---- оверлей поверх видео ------------------------------------------------
+  // Кнопки оверлея переиспользуют те же штатные обработчики, что и раньше —
+  // логика переключения серий/озвучки/качества/источника не переписывается.
+  $("#puiPrev").onclick = () => { if (!locked) play(idx - 1); };
+  $("#puiNext").onclick = () => { if (!locked) play(idx + 1); };
+  $("#puiPlay").onclick = () => { if (!locked){ togglePlay(); showCtl(); } };
+  $("#puiPip").onclick = () => { if (!locked) pipBtn.click(); };
+  $("#puiFull").onclick = () => { if (!locked) $("#pFull").click(); };
+  $("#puiBack").onclick = () => { if (locked) return; if (history.length > 1) history.back(); else location.hash = "#/"; };
+  if (!pipOK) $("#puiPip").hidden = true;   // браузер не умеет PiP — прячем и в оверлее
+  // пилюли: серия — существующая панель серий, озвучка — существующая шторка
+  $("#puiEp").onclick = () => { if (!locked){ closeSet(); epanel.hidden ? openPanel() : closePanel(); } };
+  $("#puiTr").onclick = () => { if (!locked) openSheet(ts, "Озвучка"); };
+  puiTitle.textContent = v.title;
+  // Замок блокировки: прячет всё управление, оставляя только сам замок; жесты
+  // (тап, удержание ×2, свайпы, двойной тап) в этом состоянии не срабатывают.
+  function applyLock(){
+    pui.classList.toggle("locked", locked);
+    pui.classList.remove("hide");
+    puiLock.innerHTML = svg(locked ? "unlock" : "lock", 20);
+    puiLock.setAttribute("aria-label", locked ? "Разблокировать управление" : "Заблокировать управление");
+    if (locked){
+      clearTimeout(ctlTimer);
+      closeSet(); closeSheet(); if (!epanel.hidden) closePanel();
+      spd.hidden = true; skip.hidden = true; if (skipf) skipf.hidden = true; nextpeek.hidden = true;
+    } else {
+      updateSkip(); updateNextPeek(); updateFiller(); showCtl();
+    }
+  }
+  puiLock.onclick = () => { locked = !locked; applyLock(); };
+  // полоса прогресса оверлея: клик и перетаскивание (та же перемотка seekTo)
+  {
+    const ratioAt = x => { const r = puiSeek.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / (r.width || 1))); };
+    let pd = false;
+    puiSeek.addEventListener("pointerdown", e => { if (!ownMode || !dur || locked) return; pd = true; try { puiSeek.setPointerCapture(e.pointerId); } catch(_){} curTime = ratioAt(e.clientX) * dur; paintCtl(); });
+    puiSeek.addEventListener("pointermove", e => { if (pd && dur){ curTime = ratioAt(e.clientX) * dur; paintCtl(); } });
+    puiSeek.addEventListener("pointerup", e => { if (!pd) return; pd = false; if (dur) seekTo(ratioAt(e.clientX) * dur); });
+    puiSeek.addEventListener("pointercancel", () => { pd = false; });
+  }
+
   // Меню «⋯»: внутри лежат те же кнопки-иконки (полный экран, открыть снаружи,
   // перезагрузить плеер) — id и обработчики у них не менялись. Меню закрывается
   // после выбора пункта и по нажатию вне его.
@@ -761,7 +884,7 @@ async function release(key){
   const nextEp = () => { if (autoplayOn && idx < eps.length - 1 && Date.now() - autoLock > 1500){ autoLock = Date.now(); play(idx + 1); } };
   vd.addEventListener("ended", () => { playing = false; paintCtl(); markSeen(idx); saveResume(true); nextEp(); });
   // контролы всплывают от движения мыши, но не мешают активному свайпу-жесту
-  stageEl.addEventListener("pointermove", () => { if (!swipe || !swipe.active) showCtl(); });
+  stageEl.addEventListener("pointermove", () => { if (locked) return; if (!swipe || !swipe.active) showCtl(); });
 
   // смена ориентации/размера и вход-выход из полного экрана не должны ломать панель
   const onFsChange = () => { paintCtl(); showCtl(); measureCtl(); };
@@ -825,6 +948,11 @@ async function release(key){
     eplab.textContent = eps.length ? epName(idx) : "Нет серий";
     $("#prev").disabled = idx <= 0;
     $("#next").disabled = idx >= eps.length - 1;
+    // оверлей поверх видео
+    if (puiEpT) puiEpT.textContent = eps.length ? epName(idx) : "Нет серий";
+    if (puiTrT) puiTrT.textContent = tsL.textContent;
+    if (puiPrev) puiPrev.disabled = idx <= 0;
+    if (puiNext) puiNext.disabled = idx >= eps.length - 1;
     if (!epanel.hidden) renderPanel();
   }
 
